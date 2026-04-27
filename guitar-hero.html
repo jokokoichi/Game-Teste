@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guitar Hero Irado</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial Black', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .game-container {
+            position: relative;
+            width: 600px;
+            height: 700px;
+            background: linear-gradient(180deg, #0a0a0a 0%, #1a1a1a 100%);
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.3), 
+                        0 0 100px rgba(255, 0, 255, 0.2);
+            overflow: hidden;
+        }
+
+        .lane-container {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 400px;
+            height: 100%;
+            display: flex;
+            perspective: 1000px;
+        }
+
+        .lane {
+            flex: 1;
+            position: relative;
+            border-left: 2px solid rgba(255, 255, 255, 0.1);
+            border-right: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .lane:first-child {
+            border-left: none;
+        }
+
+        .lane:last-child {
+            border-right: none;
+        }
+
+        .target-zone {
+            position: absolute;
+            bottom: 100px;
+            left: 0;
+            right: 0;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .target-circle {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 4px solid;
+            background: rgba(255, 255, 255, 0.1);
+            transition: all 0.1s ease;
+        }
+
+        .target-circle.active {
+            transform: scale(1.2);
+            background: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 0 30px currentColor;
+        }
+
+        .note {
+            position: absolute;
+            width: 60px;
+            height: 40px;
+            border-radius: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 0 20px currentColor;
+            z-index: 10;
+        }
+
+        .score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #fff;
+            font-size: 24px;
+            text-shadow: 0 0 10px #0ff;
+        }
+
+        .combo-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #ff0;
+            font-size: 24px;
+            text-shadow: 0 0 10px #ff0;
+        }
+
+        .health-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f00, #ff0, #0f0);
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            z-index: 100;
+        }
+
+        .game-over h2 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #f00;
+        }
+
+        .game-over button {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(45deg, #0ff, #f0f);
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .game-over button:hover {
+            transform: scale(1.1);
+        }
+
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            z-index: 100;
+        }
+
+        .start-screen h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #0ff, #f0f, #ff0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+        }
+
+        .start-screen p {
+            margin-bottom: 30px;
+            font-size: 18px;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        .start-screen button {
+            padding: 20px 60px;
+            font-size: 24px;
+            background: linear-gradient(45deg, #0ff, #f0f);
+            border: none;
+            border-radius: 50px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+        }
+
+        .start-screen button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.8);
+        }
+
+        .controls-info {
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        .key-indicator {
+            display: inline-block;
+            margin: 0 10px;
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            border: 2px solid;
+        }
+
+        .particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: particle-fall 3s linear infinite;
+        }
+
+        @keyframes particle-fall {
+            0% {
+                transform: translateY(-100px) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(800px) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        .hit-effect {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, transparent 70%);
+            transform: translate(-50%, -50%) scale(0);
+            animation: hit-expand 0.3s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes hit-expand {
+            0% {
+                transform: translate(-50%, -50%) scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(2);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="particles" id="particles"></div>
+        
+        <div class="score-display">Score: <span id="score">0</span></div>
+        <div class="combo-display">Combo: <span id="combo">0</span>x</div>
+        
+        <div class="lane-container">
+            <div class="lane" data-key="d" data-color="#ff0000">
+                <div class="target-zone">
+                    <div class="target-circle" style="border-color: #ff0000; color: #ff0000;"></div>
+                </div>
+            </div>
+            <div class="lane" data-key="f" data-color="#00ff00">
+                <div class="target-zone">
+                    <div class="target-circle" style="border-color: #00ff00; color: #00ff00;"></div>
+                </div>
+            </div>
+            <div class="lane" data-key="j" data-color="#00ffff">
+                <div class="target-zone">
+                    <div class="target-circle" style="border-color: #00ffff; color: #00ffff;"></div>
+                </div>
+            </div>
+            <div class="lane" data-key="k" data-color="#ff00ff">
+                <div class="target-zone">
+                    <div class="target-circle" style="border-color: #ff00ff; color: #ff00ff;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="health-bar">
+            <div class="health-fill" id="health"></div>
+        </div>
+        
+        <div class="start-screen" id="startScreen">
+            <h1>🎸 GUITAR HERO IRADO 🎸</h1>
+            <p>Prepare-se para a experiência musical mais extrema!<br>
+            Acerte as notas no momento certo para marcar pontos!</p>
+            <button onclick="startGame()">INICIAR JOGO</button>
+            <div class="controls-info">
+                <p>Controles:</p>
+                <div class="key-indicator" style="border-color: #ff0000;">D</div>
+                <div class="key-indicator" style="border-color: #00ff00;">F</div>
+                <div class="key-indicator" style="border-color: #00ffff;">J</div>
+                <div class="key-indicator" style="border-color: #ff00ff;">K</div>
+            </div>
+        </div>
+        
+        <div class="game-over" id="gameOver">
+            <h2>GAME OVER</h2>
+            <p>Score Final: <span id="finalScore">0</span></p>
+            <button onclick="restartGame()">JOGAR NOVAMENTE</button>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        let gameRunning = false;
+        let score = 0;
+        let combo = 0;
+        let health = 100;
+        let notes = [];
+        let noteSpeed = 3;
+        let spawnRate = 1000;
+        let lastSpawnTime = 0;
+        let animationFrameId;
+        let difficulty = 1;
+
+        // DOM elements
+        const lanes = document.querySelectorAll('.lane');
+        const scoreElement = document.getElementById('score');
+        const comboElement = document.getElementById('combo');
+        const healthElement = document.getElementById('health');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOver');
+        const finalScoreElement = document.getElementById('finalScore');
+        const particlesContainer = document.getElementById('particles');
+
+        // Key mapping
+        const keyMap = {
+            'd': 0,
+            'f': 1,
+            'j': 2,
+            'k': 3
+        };
+
+        // Create background particles
+        function createParticles() {
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 3 + 's';
+                particle.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                
+                const colors = ['#0ff', '#f0f', '#ff0', '#f00', '#0f0'];
+                particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+                particle.style.boxShadow = `0 0 10px ${particle.style.background}`;
+                
+                particlesContainer.appendChild(particle);
+            }
+        }
+
+        // Create a new note
+        function createNote(laneIndex) {
+            const lane = lanes[laneIndex];
+            const note = document.createElement('div');
+            note.className = 'note';
+            note.style.top = '-40px';
+            note.style.backgroundColor = lane.dataset.color;
+            note.style.color = lane.dataset.color;
+            note.dataset.lane = laneIndex;
+            
+            lane.appendChild(note);
+            notes.push({
+                element: note,
+                y: -40,
+                lane: laneIndex,
+                hit: false
+            });
+        }
+
+        // Spawn notes randomly
+        function spawnNotes(timestamp) {
+            if (timestamp - lastSpawnTime > spawnRate) {
+                const laneIndex = Math.floor(Math.random() * 4);
+                createNote(laneIndex);
+                lastSpawnTime = timestamp;
+                
+                // Increase difficulty over time
+                if (spawnRate > 400) {
+                    spawnRate -= 10;
+                }
+                noteSpeed += 0.01;
+            }
+        }
+
+        // Update game state
+        function updateGame(timestamp) {
+            if (!gameRunning) return;
+
+            spawnNotes(timestamp);
+
+            // Move notes down
+            notes.forEach((note, index) => {
+                note.y += noteSpeed;
+                note.element.style.top = note.y + 'px';
+
+                // Check if note missed
+                if (note.y > 600 && !note.hit) {
+                    missNote(index);
+                }
+            });
+
+            // Remove notes that are off screen
+            notes = notes.filter(note => note.y <= 650);
+
+            // Update health
+            if (health <= 0) {
+                endGame();
+            } else {
+                healthElement.style.width = health + '%';
+                animationFrameId = requestAnimationFrame(updateGame);
+            }
+        }
+
+        // Handle key press
+        function handleKeyPress(key) {
+            if (!gameRunning || !(key in keyMap)) return;
+
+            const laneIndex = keyMap[key];
+            const lane = lanes[laneIndex];
+            const targetY = 500; // Target zone position
+            const hitWindow = 80; // How forgiving the timing is
+
+            // Visual feedback for key press
+            const targetCircle = lane.querySelector('.target-circle');
+            targetCircle.classList.add('active');
+            setTimeout(() => targetCircle.classList.remove('active'), 100);
+
+            // Find the closest note in this lane
+            const hittableNotes = notes.filter(note => 
+                note.lane === laneIndex && 
+                !note.hit && 
+                Math.abs(note.y - targetY) < hitWindow
+            );
+
+            if (hittableNotes.length > 0) {
+                // Hit the closest note
+                const note = hittableNotes[0];
+                const accuracy = Math.abs(note.y - targetY);
+                
+                note.hit = true;
+                note.element.remove();
+                notes = notes.filter(n => n !== note);
+
+                // Calculate score based on accuracy
+                let points = 0;
+                if (accuracy < 20) {
+                    points = 100;
+                    combo++;
+                    createHitEffect(laneIndex, '#0f0');
+                } else if (accuracy < 40) {
+                    points = 50;
+                    combo++;
+                    createHitEffect(laneIndex, '#ff0');
+                } else if (accuracy < 60) {
+                    points = 25;
+                    combo++;
+                    createHitEffect(laneIndex, '#f90');
+                } else {
+                    points = 10;
+                    combo = 0;
+                    createHitEffect(laneIndex, '#f00');
+                }
+
+                score += points * (1 + combo / 10);
+                health = Math.min(100, health + 2);
+                
+                updateDisplay();
+            } else {
+                // Missed input
+                combo = 0;
+                health = Math.max(0, health - 5);
+                updateDisplay();
+            }
+        }
+
+        // Create hit effect
+        function createHitEffect(laneIndex, color) {
+            const lane = lanes[laneIndex];
+            const effect = document.createElement('div');
+            effect.className = 'hit-effect';
+            effect.style.background = `radial-gradient(circle, ${color} 0%, transparent 70%)`;
+            effect.style.left = '50%';
+            effect.style.bottom = '140px';
+            
+            lane.appendChild(effect);
+            setTimeout(() => effect.remove(), 300);
+        }
+
+        // Handle missed note
+        function missNote(noteIndex) {
+            const note = notes[noteIndex];
+            if (note && !note.hit) {
+                note.hit = true;
+                note.element.remove();
+                notes = notes.filter(n => n !== note);
+                
+                combo = 0;
+                health = Math.max(0, health - 10);
+                updateDisplay();
+            }
+        }
+
+        // Update score and combo display
+        function updateDisplay() {
+            scoreElement.textContent = Math.floor(score);
+            comboElement.textContent = combo;
+        }
+
+        // Start game
+        function startGame() {
+            gameRunning = true;
+            score = 0;
+            combo = 0;
+            health = 100;
+            notes = [];
+            noteSpeed = 3;
+            spawnRate = 1000;
+            lastSpawnTime = 0;
+            
+            // Clear existing notes
+            document.querySelectorAll('.note').forEach(note => note.remove());
+            
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            
+            updateDisplay();
+            animationFrameId = requestAnimationFrame(updateGame);
+        }
+
+        // End game
+        function endGame() {
+            gameRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            finalScoreElement.textContent = Math.floor(score);
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // Restart game
+        function restartGame() {
+            startGame();
+        }
+
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            handleKeyPress(e.key.toLowerCase());
+        });
+
+        // Initialize
+        createParticles();
+    </script>
+</body>
+</html>
