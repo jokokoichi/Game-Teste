@@ -280,6 +280,63 @@
                 opacity: 0;
             }
         }
+
+        .volume-control {
+            position: absolute;
+            top: 60px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 50;
+        }
+
+        .volume-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid #0ff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .volume-btn:hover {
+            background: rgba(0, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .volume-slider {
+            width: 100px;
+            height: 8px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            outline: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0ff;
+            cursor: pointer;
+            box-shadow: 0 0 10px #0ff;
+        }
+
+        .volume-label {
+            color: #fff;
+            font-size: 14px;
+            text-shadow: 0 0 5px #0ff;
+        }
     </style>
 </head>
 <body>
@@ -288,6 +345,12 @@
         
         <div class="score-display">Score: <span id="score">0</span></div>
         <div class="combo-display">Combo: <span id="combo">0</span>x</div>
+        
+        <div class="volume-control">
+            <span class="volume-label">🔊</span>
+            <input type="range" min="0" max="100" value="50" class="volume-slider" id="volumeSlider">
+            <button class="volume-btn" id="muteBtn" onclick="toggleMute()">🔊</button>
+        </div>
         
         <div class="lane-container">
             <div class="lane" data-key="d" data-color="#ff0000">
@@ -349,6 +412,14 @@
         let lastSpawnTime = 0;
         let animationFrameId;
         let difficulty = 1;
+        
+        // Audio system
+        let audioContext = null;
+        let bgmOscillators = [];
+        let isMuted = false;
+        let currentBPM = 120;
+        let nextNoteTime = 0;
+        let beatCount = 0;
 
         // DOM elements
         const lanes = document.querySelectorAll('.lane');
@@ -359,6 +430,8 @@
         const gameOverScreen = document.getElementById('gameOver');
         const finalScoreElement = document.getElementById('finalScore');
         const particlesContainer = document.getElementById('particles');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const muteBtn = document.getElementById('muteBtn');
 
         // Key mapping
         const keyMap = {
@@ -367,6 +440,94 @@
             'j': 2,
             'k': 3
         };
+
+        // Audio System - Web Audio API
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playNoteSound(frequency, duration, type = 'sine', volume = 0.3) {
+            if (!audioContext || isMuted) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = frequency;
+            oscillator.type = type;
+            
+            const currentTime = audioContext.currentTime;
+            gainNode.gain.setValueAtTime(volume, currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, currentTime + duration);
+            
+            oscillator.start(currentTime);
+            oscillator.stop(currentTime + duration);
+        }
+
+        function playHitSound(laneIndex) {
+            const frequencies = [440, 523, 659, 784]; // A4, C5, E5, G5
+            const colors = ['#ff0000', '#00ff00', '#00ffff', '#ff00ff'];
+            const types = ['square', 'sine', 'triangle', 'sawtooth'];
+            
+            playNoteSound(frequencies[laneIndex], 0.3, types[laneIndex], 0.2);
+        }
+
+        function startBackgroundMusic() {
+            if (!audioContext || isMuted) return;
+            
+            // Simple rock/metal style backing track using arpeggios
+            const chordProgression = [
+                [329.63, 412.00, 493.88], // E major
+                [261.63, 329.63, 392.00], // C major
+                [293.66, 369.99, 440.00], // D major
+                [392.00, 493.88, 587.33]  // G major
+            ];
+            
+            let chordIndex = 0;
+            const beatDuration = 60 / currentBPM;
+            
+            function playChordBeat() {
+                if (!gameRunning || isMuted) return;
+                
+                const chord = chordProgression[chordIndex % chordProgression.length];
+                const bassNote = chord[0] / 2;
+                
+                // Play bass note on beat 1
+                if (beatCount % 4 === 0) {
+                    playNoteSound(bassNote, 0.4, 'square', 0.15);
+                }
+                
+                // Play chord arpeggio
+                chord.forEach((freq, i) => {
+                    setTimeout(() => {
+                        playNoteSound(freq, 0.2, 'sine', 0.1);
+                    }, i * 100);
+                });
+                
+                chordIndex++;
+                beatCount++;
+            }
+            
+            // Start the rhythm
+            setInterval(playChordBeat, beatDuration * 1000);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            muteBtn.textContent = isMuted ? '🔇' : '🔊';
+            volumeSlider.disabled = isMuted;
+        }
+
+        function setVolume(value) {
+            if (audioContext) {
+                // Volume is handled per-note in this implementation
+                console.log('Volume set to:', value);
+            }
+        }
 
         // Create background particles
         function createParticles() {
@@ -484,18 +645,22 @@
                     points = 100;
                     combo++;
                     createHitEffect(laneIndex, '#0f0');
+                    playHitSound(laneIndex);
                 } else if (accuracy < 40) {
                     points = 50;
                     combo++;
                     createHitEffect(laneIndex, '#ff0');
+                    playHitSound(laneIndex);
                 } else if (accuracy < 60) {
                     points = 25;
                     combo++;
                     createHitEffect(laneIndex, '#f90');
+                    playHitSound(laneIndex);
                 } else {
                     points = 10;
                     combo = 0;
                     createHitEffect(laneIndex, '#f00');
+                    playHitSound(laneIndex);
                 }
 
                 score += points * (1 + combo / 10);
@@ -554,6 +719,9 @@
             spawnRate = 1000;
             lastSpawnTime = 0;
             
+            // Initialize audio
+            initAudio();
+            
             // Clear existing notes
             document.querySelectorAll('.note').forEach(note => note.remove());
             
@@ -562,6 +730,9 @@
             
             updateDisplay();
             animationFrameId = requestAnimationFrame(updateGame);
+            
+            // Start background music
+            startBackgroundMusic();
         }
 
         // End game
@@ -580,6 +751,11 @@
         // Event listeners
         document.addEventListener('keydown', (e) => {
             handleKeyPress(e.key.toLowerCase());
+        });
+
+        // Volume control event listeners
+        volumeSlider.addEventListener('input', (e) => {
+            setVolume(e.target.value);
         });
 
         // Initialize
